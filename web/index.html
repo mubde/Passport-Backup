@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mac → Passport Backup</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card strong hero">
+    <div class="title">
+      <div class="logo">⤓</div>
+      <div>
+        <h1>Mac → Passport Backup</h1>
+        <div class="sub">Hourly · incremental · additive + versioned</div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <span id="drivePill" class="pill off"><span class="dot"></span>…</span>
+      <div class="countdown"><div class="k">Next backup</div><div class="v" id="countdown">—</div></div>
+      <button class="btn ghost" id="snapBtn" title="Manually capture the excluded files (e.g. db.sqlite3) into a dated snapshot">⧉ Snapshot excluded</button>
+      <button class="btn gold" id="runBtn">⟳ Backup now</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <!-- FOLDERS -->
+      <div class="card pad">
+        <div class="sec-head"><h2>Folders</h2><button class="btn ghost sm" id="addToggle">＋ Add folder</button></div>
+        <div id="folders"></div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="card pad">
+        <div class="sec-head"><h2>History</h2><span class="muted" id="histCount"></span></div>
+        <div id="history"></div>
+      </div>
+    </div>
+
+    <div>
+      <!-- SETTINGS -->
+      <div class="card pad">
+        <div class="sec-head"><h2>Settings</h2></div>
+        <div class="set-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+          <div><div class="lab">Destination</div><div class="desc">Folder on the external drive</div></div>
+          <div class="dest-display">
+            <span id="destRootShow" class="dest-path">—</span>
+            <button class="btn ghost sm" id="destBrowse">Change…</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div><div class="lab">Hourly schedule</div><div class="desc">Runs at the top of every hour</div></div>
+          <div class="tog off" id="schedTog"></div>
+        </div>
+        <div class="set-row">
+          <div><div class="lab">Compare mode</div><div class="desc">Quick = size+time · Checksum = content</div></div>
+          <select class="txt" id="compareMode" style="width:130px;">
+            <option value="quick">Quick</option>
+            <option value="checksum">Checksum</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <div><div class="lab">Keep versions</div><div class="desc">Old copies of changed files</div></div>
+          <span class="val" id="retention">—</span>
+        </div>
+      </div>
+
+      <div class="card pad">
+        <div class="sec-head"><h2>Totals</h2></div>
+        <div class="set-row"><div class="lab">Files tracked</div><span class="val" id="totFiles">—</span></div>
+        <div class="set-row"><div class="lab">Backups run</div><span class="val" id="totRuns">—</span></div>
+        <div class="set-row"><div class="lab">Data copied</div><span class="val" id="totBytes">—</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Folder browser modal -->
+<div class="modal-overlay hidden" id="browseModal">
+  <div class="modal card strong">
+    <div class="modal-head">
+      <h2 id="browseTitle">Choose a folder to back up</h2>
+      <label class="show-hidden" id="showHiddenWrap"><input type="checkbox" id="showHidden" /> Show hidden</label>
+      <button class="icon-btn" id="browseClose">✕</button>
+    </div>
+    <div class="quick" id="quickLinks"></div>
+    <div class="crumb" id="crumb"></div>
+    <div class="browser" id="browserList"></div>
+    <div class="modal-foot">
+      <div class="sel-line">
+        <span class="sel-lab">Selected</span>
+        <span id="selPath" class="sel-path">—</span>
+      </div>
+      <input id="modalExcludes" class="txt" placeholder="excludes, comma-separated (optional) — e.g. node_modules, *.tmp" />
+      <div class="foot-btns">
+        <button class="btn ghost sm" id="browseCancel">Cancel</button>
+        <button class="btn gold sm" id="browseAdd" disabled>＋ Add this folder</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

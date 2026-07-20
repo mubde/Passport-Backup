@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Backup Dashboard — Mockup</title>
+<style>
+  :root{
+    --bg:#141110; --bg2:#1c1815;
+    --gold:#D4A853; --gold-soft:#e6c583;
+    --ink:#f3ece0; --muted:#a99e8c; --faint:#7c7364;
+    --green:#5bbf7b; --blue:#63a8f0; --amber:#e6a23c; --red:#e2705f;
+    --glass:rgba(255,255,255,.045); --glass-strong:rgba(255,255,255,.07);
+    --border:rgba(212,168,83,.18); --border-soft:rgba(255,255,255,.08);
+    --radius:16px;
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    --mono:"SF Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:var(--font); color:var(--ink);
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(212,168,83,.13), transparent 60%),
+      radial-gradient(700px 500px at 110% 10%, rgba(212,168,83,.06), transparent 55%),
+      linear-gradient(160deg,var(--bg),var(--bg2));
+    background-attachment:fixed; min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1120px; margin:0 auto; padding:28px 22px 60px;}
+  .mock-note{font-size:12px; color:var(--faint); text-align:center; letter-spacing:.04em; text-transform:uppercase; margin:0 0 20px;}
+
+  .card{
+    background:var(--glass); border:1px solid var(--border-soft);
+    border-radius:var(--radius); backdrop-filter:blur(14px);
+    box-shadow:0 10px 40px -20px rgba(0,0,0,.7);
+  }
+  .card.strong{background:var(--glass-strong); border-color:var(--border);}
+  .card + .card{margin-top:16px;}
+  .pad{padding:18px 20px;}
+
+  /* Header */
+  .hero{display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:22px 24px;}
+  .hero .title{display:flex; align-items:center; gap:12px; flex:1; min-width:220px;}
+  .logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+    background:linear-gradient(150deg,var(--gold),#b6893a); color:#20170a; font-size:20px; box-shadow:0 6px 18px -8px var(--gold);}
+  .title h1{font-size:18px; margin:0; font-weight:650; letter-spacing:.01em;}
+  .title .sub{font-size:12.5px; color:var(--muted); margin-top:2px;}
+  .hero-right{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  .countdown{text-align:right;}
+  .countdown .k{font-size:11px; color:var(--faint); text-transform:uppercase; letter-spacing:.06em;}
+  .countdown .v{font-size:15px; color:var(--gold-soft); font-variant-numeric:tabular-nums; font-weight:600;}
+
+  .pill{display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600;
+    padding:7px 12px; border-radius:999px; border:1px solid var(--border-soft); background:rgba(0,0,0,.2);}
+  .dot{width:8px;height:8px;border-radius:50%; box-shadow:0 0 0 3px rgba(255,255,255,.04);}
+  .pill.ok{color:var(--green);} .pill.ok .dot{background:var(--green); box-shadow:0 0 8px var(--green);}
+  .pill.off{color:var(--red);} .pill.off .dot{background:var(--red);}
+
+  .btn{font-family:var(--font); font-size:13.5px; font-weight:650; cursor:pointer;
+    padding:10px 16px; border-radius:11px; border:1px solid transparent;}
+  .btn.gold{background:linear-gradient(150deg,var(--gold),#c1913f); color:#211708; box-shadow:0 8px 20px -10px var(--gold);}
+  .btn.gold:hover{filter:brightness(1.06);}
+  .btn.ghost{background:rgba(255,255,255,.05); color:var(--ink); border-color:var(--border-soft);}
+  .btn.ghost:hover{background:rgba(255,255,255,.09);}
+  .btn.sm{padding:6px 12px; font-size:12.5px; border-radius:9px;}
+
+  /* Section head */
+  .sec-head{display:flex; align-items:center; justify-content:space-between; margin:0 0 4px;}
+  .sec-head h2{font-size:14px; margin:0; font-weight:650; letter-spacing:.02em;}
+  .sec-head .muted{font-size:12px; color:var(--muted);}
+
+  /* Folders */
+  .folder{display:flex; align-items:center; gap:14px; padding:13px 4px; border-top:1px solid var(--border-soft);}
+  .folder:first-of-type{border-top:none;}
+  .folder .fico{width:34px;height:34px;border-radius:9px; display:grid; place-items:center; font-size:16px;
+    background:rgba(212,168,83,.12); color:var(--gold-soft); border:1px solid var(--border);}
+  .folder .fmeta{flex:1; min-width:0;}
+  .folder .fpath{font-size:14px; font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .folder .fex{font-size:11.5px; color:var(--faint); font-family:var(--mono); margin-top:3px;}
+  /* toggle */
+  .tog{width:38px;height:22px;border-radius:999px;background:rgba(91,191,123,.9); position:relative; cursor:pointer; flex:none;}
+  .tog.off{background:rgba(255,255,255,.14);}
+  .tog::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;}
+  .tog.off::after{left:2px; transform:translateX(0);} .tog::after{left:18px;}
+  .icon-btn{background:none;border:none;color:var(--faint);cursor:pointer;font-size:15px;padding:6px;border-radius:8px;}
+  .icon-btn:hover{color:var(--red); background:rgba(226,112,95,.1);}
+
+  /* History */
+  table{width:100%; border-collapse:collapse;}
+  .run{border-top:1px solid var(--border-soft); cursor:pointer;}
+  .run:first-child{border-top:none;}
+  .run > div{padding:12px 4px;}
+  .run-row{display:grid; grid-template-columns:64px 26px 1fr auto; align-items:center; gap:12px; padding:12px 4px; border-top:1px solid var(--border-soft); cursor:pointer;}
+  .run-row:first-child{border-top:none;}
+  .run-time{font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums;}
+  .st{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:12px;flex:none;}
+  .st.ok{background:rgba(91,191,123,.16); color:var(--green);}
+  .st.base{background:rgba(212,168,83,.16); color:var(--gold-soft);}
+  .st.skip{background:rgba(226,112,95,.14); color:var(--red);}
+  .run-summary{font-size:13px; color:var(--ink); display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+  .chip{font-size:11.5px; padding:2px 8px; border-radius:6px; font-weight:600;}
+  .chip.new{background:rgba(99,168,240,.15); color:var(--blue);}
+  .chip.chg{background:rgba(230,162,60,.15); color:var(--amber);}
+  .chip.adopt{background:rgba(212,168,83,.15); color:var(--gold-soft);}
+  .chip.zero{background:rgba(255,255,255,.06); color:var(--faint);}
+  .run-meta{font-size:12px; color:var(--faint); font-family:var(--mono); text-align:right; white-space:nowrap;}
+  .caret{color:var(--faint); font-size:12px; transition:.2s;}
+
+  .filelist{padding:4px 8px 14px 42px;}
+  .filelist .fl{display:flex; gap:10px; align-items:center; font-size:12.5px; padding:5px 0; border-top:1px dashed rgba(255,255,255,.06);}
+  .filelist .fl:first-child{border-top:none;}
+  .fl .tag{font-size:10px; font-weight:700; padding:1px 6px; border-radius:5px; font-family:var(--mono);}
+  .tag.new{background:rgba(99,168,240,.16); color:var(--blue);}
+  .tag.chg{background:rgba(230,162,60,.16); color:var(--amber);}
+  .fl .fp{font-family:var(--mono); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .fl .fs{margin-left:auto; color:var(--faint); font-family:var(--mono); font-size:11.5px;}
+
+  /* Settings */
+  .set-row{display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 4px; border-top:1px solid var(--border-soft);}
+  .set-row:first-of-type{border-top:none;}
+  .set-row .lab{font-size:13.5px;} .set-row .desc{font-size:11.5px; color:var(--faint); margin-top:2px;}
+  .set-row .val{font-family:var(--mono); font-size:12.5px; color:var(--gold-soft);}
+  input.txt{background:rgba(0,0,0,.25); border:1px solid var(--border-soft); color:var(--ink); font-family:var(--mono);
+    font-size:12.5px; padding:7px 10px; border-radius:8px; width:230px;}
+
+  .layout{display:grid; grid-template-columns:1fr; gap:16px;}
+  @media(min-width:820px){ .layout{grid-template-columns:1.55fr 1fr; align-items:start;} .layout .col-a{grid-column:1;} .layout .col-b{grid-column:2;} }
+
+  /* Mobile frame */
+  .frames{margin-top:52px;}
+  .frames h3{font-size:12px; color:var(--faint); text-transform:uppercase; letter-spacing:.08em; text-align:center; margin-bottom:16px;}
+  .phone{width:370px; max-width:100%; margin:0 auto; border:10px solid #26211b; border-radius:38px; background:var(--bg);
+    box-shadow:0 30px 70px -30px rgba(0,0,0,.8); overflow:hidden;}
+  .phone .notch{height:26px; display:grid; place-items:center;}
+  .phone .notch::after{content:"";width:110px;height:6px;border-radius:99px;background:#000;}
+  .phone .screen{padding:14px 12px 22px; max-height:720px; overflow:auto;}
+  .phone .hero{padding:14px 12px; flex-direction:column; align-items:stretch; gap:12px;}
+  .phone .hero-right{justify-content:space-between;}
+  .phone .btn.gold{width:100%; text-align:center; padding:12px;}
+  .phone .run-row{grid-template-columns:52px 22px 1fr; gap:8px;}
+  .phone .run-meta{grid-column:1 / -1; text-align:left; padding-left:60px; margin-top:-6px;}
+  .phone .run-summary{font-size:12.5px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="mock-note">◆ Static mockup — fake data — for design feedback only ◆</p>
+
+  <!-- DESKTOP -->
+  <div class="card strong hero">
+    <div class="title">
+      <div class="logo">⤓</div>
+      <div>
+        <h1>Mac → WD Passport Backup</h1>
+        <div class="sub">Hourly · incremental · additive + versioned</div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <span class="pill ok"><span class="dot"></span>Drive connected</span>
+      <div class="countdown"><div class="k">Next backup</div><div class="v">in 42 min</div></div>
+      <button class="btn gold">⟳ Backup now</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="col-a">
+      <!-- FOLDERS -->
+      <div class="card pad">
+        <div class="sec-head"><h2>Folders</h2><button class="btn ghost sm">＋ Add folder</button></div>
+        <div class="folder">
+          <div class="fico">📁</div>
+          <div class="fmeta">
+            <div class="fpath">~/Documents</div>
+            <div class="fex">excludes: node_modules, *.tmp, .DS_Store</div>
+          </div>
+          <div class="tog" title="Enabled"></div>
+          <button class="icon-btn" title="Remove">✕</button>
+        </div>
+        <div class="folder">
+          <div class="fico">📁</div>
+          <div class="fmeta">
+            <div class="fpath">~/Desktop/Work</div>
+            <div class="fex">excludes: —</div>
+          </div>
+          <div class="tog" title="Enabled"></div>
+          <button class="icon-btn" title="Remove">✕</button>
+        </div>
+        <div class="folder">
+          <div class="fico">📁</div>
+          <div class="fmeta">
+            <div class="fpath">~/Pictures/2026</div>
+            <div class="fex">excludes: —</div>
+          </div>
+          <div class="tog off" title="Disabled"></div>
+          <button class="icon-btn" title="Remove">✕</button>
+        </div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="card pad">
+        <div class="sec-head"><h2>History</h2><span class="muted">last 24 runs</span></div>
+
+        <div class="run-row">
+          <span class="run-time">14:00</span>
+          <span class="st ok">✓</span>
+          <span class="run-summary"><span class="chip new">12 new</span><span class="chip chg">5 changed</span></span>
+          <span class="run-meta">340 MB · 22s <span class="caret">▸</span></span>
+        </div>
+
+        <!-- expanded example -->
+        <div class="run-row" style="background:rgba(212,168,83,.04);">
+          <span class="run-time">13:00</span>
+          <span class="st ok">✓</span>
+          <span class="run-summary"><span class="chip zero">0 new</span><span class="chip chg">2 changed</span></span>
+          <span class="run-meta">4 MB · 3s <span class="caret" style="transform:rotate(90deg)">▸</span></span>
+        </div>
+        <div class="filelist">
+          <div class="fl"><span class="tag chg">CHG</span><span class="fp">Documents/proposal-v3.docx</span><span class="fs">1.2 MB</span></div>
+          <div class="fl"><span class="tag chg">CHG</span><span class="fp">Desktop/Work/budget.xlsx</span><span class="fs">2.8 MB</span></div>
+        </div>
+
+        <div class="run-row">
+          <span class="run-time">12:00</span>
+          <span class="st skip">⤫</span>
+          <span class="run-summary" style="color:var(--faint)">skipped — drive disconnected</span>
+          <span class="run-meta">— <span class="caret">▸</span></span>
+        </div>
+
+        <div class="run-row">
+          <span class="run-time">Mon 09:14</span>
+          <span class="st base">◆</span>
+          <span class="run-summary"><span class="chip adopt">4,812 adopted</span><span class="muted" style="font-size:12px">baseline — existing files</span></span>
+          <span class="run-meta">0 B copied · 41s <span class="caret">▸</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-b">
+      <!-- SETTINGS -->
+      <div class="card pad">
+        <div class="sec-head"><h2>Settings</h2></div>
+        <div class="set-row">
+          <div><div class="lab">Destination</div><div class="desc">Where backups are written</div></div>
+        </div>
+        <div class="set-row" style="border-top:none; padding-top:0;">
+          <input class="txt" value="/Volumes/WD Passport" />
+          <span class="pill ok" style="padding:5px 10px"><span class="dot"></span>mounted</span>
+        </div>
+        <div class="set-row">
+          <div><div class="lab">Hourly schedule</div><div class="desc">Runs at the top of every hour</div></div>
+          <div class="tog" title="On"></div>
+        </div>
+        <div class="set-row">
+          <div><div class="lab">Compare mode</div><div class="desc">Quick = size + time · Checksum = content</div></div>
+          <span class="val">Quick</span>
+        </div>
+        <div class="set-row">
+          <div><div class="lab">Keep versions for</div><div class="desc">Old copies of changed files</div></div>
+          <span class="val">90 days</span>
+        </div>
+      </div>
+
+      <div class="card pad">
+        <div class="sec-head"><h2>This month</h2></div>
+        <div class="set-row"><div class="lab">Files tracked</div><span class="val">4,829</span></div>
+        <div class="set-row"><div class="lab">Backups run</div><span class="val">126</span></div>
+        <div class="set-row"><div class="lab">Data copied</div><span class="val">8.4 GB</span></div>
+        <div class="set-row"><div class="lab">Versions kept</div><span class="val">312 files</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE -->
+  <div class="frames">
+    <h3>Mobile view · ~360px</h3>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="screen">
+        <div class="card strong hero">
+          <div class="title">
+            <div class="logo">⤓</div>
+            <div><h1 style="font-size:16px">Mac → WD Passport</h1><div class="sub">Hourly incremental backup</div></div>
+          </div>
+          <div class="hero-right">
+            <span class="pill ok"><span class="dot"></span>Connected</span>
+            <div class="countdown" style="text-align:left"><div class="k">Next</div><div class="v">42 min</div></div>
+          </div>
+          <button class="btn gold">⟳ Backup now</button>
+        </div>
+
+        <div class="card pad">
+          <div class="sec-head"><h2>Folders</h2><button class="btn ghost sm">＋</button></div>
+          <div class="folder">
+            <div class="fico">📁</div>
+            <div class="fmeta"><div class="fpath">~/Documents</div><div class="fex">node_modules, *.tmp</div></div>
+            <div class="tog"></div>
+          </div>
+          <div class="folder">
+            <div class="fico">📁</div>
+            <div class="fmeta"><div class="fpath">~/Desktop/Work</div><div class="fex">—</div></div>
+            <div class="tog"></div>
+          </div>
+        </div>
+
+        <div class="card pad">
+          <div class="sec-head"><h2>History</h2></div>
+          <div class="run-row">
+            <span class="run-time">14:00</span><span class="st ok">✓</span>
+            <span class="run-summary"><span class="chip new">12 new</span><span class="chip chg">5 chg</span></span>
+            <span class="run-meta">340 MB · 22s</span>
+          </div>
+          <div class="run-row">
+            <span class="run-time">12:00</span><span class="st skip">⤫</span>
+            <span class="run-summary" style="color:var(--faint)">drive disconnected</span>
+            <span class="run-meta">—</span>
+          </div>
+          <div class="run-row">
+            <span class="run-time">09:14</span><span class="st base">◆</span>
+            <span class="run-summary"><span class="chip adopt">4,812 adopted</span></span>
+            <span class="run-meta">baseline · 0 B · 41s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

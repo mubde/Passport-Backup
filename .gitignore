@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Runtime data — personal folder paths & backup history (NEVER publish)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# OS / editor cruft
+.DS_Store
+*.log
+.vscode/
+.idea/
