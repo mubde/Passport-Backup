@@ -4,6 +4,18 @@ A small, self-hosted web app that automatically backs up folders from your Mac t
 
 It runs locally on your Mac and serves a dashboard at `http://localhost:4000`. The backup engine uses macOS's built-in `rsync`; there's no cloud, no account, and nothing leaves your machine.
 
+<!-- Add a dashboard screenshot here: save an image to docs/screenshot.png and it will render below. -->
+<!-- ![Dashboard](docs/screenshot.png) -->
+
+## Documentation
+
+- **[Getting Started](docs/GETTING_STARTED.md)** — install and run your first backup in 5 minutes.
+- **[User Guide](docs/USER_GUIDE.md)** — every feature explained (versions, snapshots, excludes, drive states).
+- **[Troubleshooting](docs/TROUBLESHOOTING.md)** — permissions, drive issues, port conflicts.
+- **[FAQ](docs/FAQ.md)** — common questions.
+- **[Hosting & Remote Access](docs/HOSTING.md)** — run it always-on, or reach the dashboard from your phone / a custom domain.
+- **[Contributing](CONTRIBUTING.md)** — project layout and development notes.
+
 ## Features
 
 - **Hourly incremental backups** — only new/changed files copy (seconds when little changed), with an on-launch catch-up if the Mac was asleep.
