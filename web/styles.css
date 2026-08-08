@@ -181,3 +181,18 @@ select.txt{font-family:var(--font);}
   border:1px solid var(--border); color:var(--ink); padding:11px 18px; border-radius:12px; font-size:13px;
   box-shadow:0 12px 40px -12px #000; opacity:0; pointer-events:none; transition:.25s; z-index:50;}
 .toast.show{opacity:1;}
+
+/* ---- Restore ------------------------------------------------------------- */
+.rs-row{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:12px 0 4px;}
+.rs-pt{display:flex; align-items:center; gap:12px; padding:11px 4px; border-top:1px solid var(--border-soft); cursor:pointer;}
+.rs-pt:hover{background:rgba(255,255,255,.03);}
+.rs-pt.sel{background:rgba(212,168,83,.08);}
+.rs-pt .rl{flex:1; min-width:0;}
+.rs-pt .rn{font-size:13.5px; font-weight:550;}
+.rs-pt .rd{font-size:11.5px; color:var(--faint); margin-top:2px;}
+.rs-pt .rz{font-family:var(--mono); font-size:12px; color:var(--muted); white-space:nowrap;}
+.rs-box{background:rgba(0,0,0,.22); border:1px solid var(--border-soft); border-radius:11px; padding:13px 15px; margin-top:14px;}
+.rs-box .rg{display:flex; gap:24px; flex-wrap:wrap; font-size:13px;}
+.rs-box .rk{font-size:11px; color:var(--faint); text-transform:uppercase; letter-spacing:.06em;}
+.rs-note{font-size:11.5px; color:var(--faint); margin-top:10px; line-height:1.6;}
+.rs-warn{color:var(--amber);} .rs-bad{color:var(--red);} .rs-ok{color:var(--green);}

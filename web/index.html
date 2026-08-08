@@ -33,6 +33,27 @@
         <div id="folders"></div>
       </div>
 
+      <!-- RESTORE -->
+      <div class="card pad">
+        <div class="sec-head"><h2>Restore</h2><span class="muted">read-only until you press Restore</span></div>
+
+        <div class="rs-row">
+          <select class="txt" id="rsFolder" style="min-width:150px"></select>
+          <input class="txt" id="rsPath" placeholder="path inside the project — blank = everything" style="flex:1;min-width:200px" />
+          <button class="btn ghost sm" id="rsFind">Find copies</button>
+        </div>
+
+        <div class="rs-row">
+          <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:7px">
+            <input type="checkbox" id="rsAtOn" /> as it was at
+          </label>
+          <input class="txt" type="datetime-local" id="rsAt" disabled style="width:200px" />
+        </div>
+
+        <div id="rsPoints"></div>
+        <div id="rsPreview"></div>
+      </div>
+
       <!-- HISTORY -->
       <div class="card pad">
         <div class="sec-head"><h2>History</h2><span class="muted" id="histCount"></span></div>

@@ -9,6 +9,7 @@ const express = require('express');
 const db = require('./db');
 const drive = require('./drive');
 const backup = require('./backup');
+const restore = require('./restore');
 const scheduler = require('./scheduler');
 
 const PORT = process.env.PORT || 4000;
@@ -155,6 +156,35 @@ app.post('/api/backup/daily', async (req, res) => {
   if (backup.isRunning()) return res.status(409).json({ skipped: 'already-running' });
   backup.runDailySnapshot('manual-daily');
   res.json({ started: true });
+});
+
+// ---- Restore ---------------------------------------------------------------
+// Read-only until /apply. Every one of these delegates to server/restore.js so the
+// point-in-time rule lives in exactly one place — getting it backwards once was
+// enough.
+app.get('/api/restore/points', (req, res) => {
+  try {
+    res.json({ points: restore.points(String(req.query.folder || ''),
+                                      String(req.query.path || ''),
+                                      req.query.at ? String(req.query.at) : null) });
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
+});
+
+app.get('/api/restore/preview', async (req, res) => {
+  try {
+    res.json(await restore.preview(String(req.query.folder || ''),
+                                   String(req.query.path || ''),
+                                   req.query.point ? String(req.query.point) : null));
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
+});
+
+app.post('/api/restore/apply', async (req, res) => {
+  if (backup.isRunning()) return res.status(409).json({ error: 'a backup is running — try again when it finishes' });
+  try {
+    res.json(await restore.apply(String(req.body.folder || ''),
+                                 String(req.body.path || ''),
+                                 req.body.point ? String(req.body.point) : null));
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
 });
 
 // Which daily snapshots exist, newest first — the restore UI's point-in-time list.
