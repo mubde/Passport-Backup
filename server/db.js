@@ -60,6 +60,12 @@ const DEFAULT_SETTINGS = {
   schedule_enabled: '1',
   compare_mode: 'quick',        // quick (size+mtime) | checksum
   versions_retention_days: '90',
+  // Daily complete snapshot at 10:00. Covers what versions/ structurally cannot:
+  // a file that never changes is never versioned, because a version is a
+  // by-product of overwriting. Hardlinked against the mirror, so a day costs only
+  // what actually changed that day.
+  daily_enabled: '1',
+  daily_keep_days: '30',
 };
 
 const _getSetting = db.prepare('SELECT value FROM settings WHERE key = ?');

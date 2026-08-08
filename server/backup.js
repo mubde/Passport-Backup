@@ -334,4 +334,132 @@ async function runSnapshot(trigger = 'snapshot') {
   }
 }
 
-module.exports = { runCycle, runSnapshot, isRunning };
+// ---- Daily snapshot (complete, browsable, near-free) ------------------------
+// WHAT THIS FIXES
+// `versions/` only receives a file when that file is OVERWRITTEN, because it is
+// produced by rsync --backup. A file that never changes therefore has exactly ONE
+// copy anywhere on the drive — the mirror. On 2026-08-08 that was `.venv`: last
+// modified 7 Jul, versioning began 15 Jul, so it appeared in 0 of 250 versions.
+// Nothing about that was broken; it simply falls outside what --backup can cover.
+//
+// A daily snapshot covers it, because it copies whether or not anything changed.
+//
+// WHY IT COSTS ALMOST NOTHING
+// --link-dest points rsync at the mirror: any file identical there is HARDLINKED
+// instead of copied. The snapshot is a complete tree to browse and restore from,
+// while unchanged files consume no additional space. 30 days of snapshots of a
+// 508 MB virtualenv costs about 508 MB, not 15 GB.
+//
+// AND A LATER HOURLY SYNC CANNOT CORRUPT ONE
+// rsync writes through a temp file and renames, and --backup MOVES the superseded
+// copy into versions/. Neither touches an existing inode, so yesterday's snapshot
+// keeps pointing at yesterday's bytes. Verified before this was written:
+//     snapshots/day1 = DAY-1-CONTENT   (after current/ had been overwritten)
+//
+// Runs from the SOURCE, not from the mirror, and applies no --exclude — so the
+// daily also captures the files the hourly run deliberately skips (db.sqlite3 and
+// friends). That is what makes "at most one day of loss" true rather than
+// approximately true.
+async function dailySnapshotFolder(folder, destRoot, dayLabel) {
+  const src = folder.source_path.replace(/\/+$/, '') + '/';
+  const destDay = path.join(destRoot, 'snapshots', 'daily', dayLabel, folder.label);
+  const linkDest = path.join(destRoot, 'current', folder.label);
+  fs.mkdirSync(destDay, { recursive: true });
+
+  const args = [
+    '-rlt', '--modify-window=1',
+    '--no-perms', '--no-owner', '--no-group',
+    '--partial', '--timeout=600',
+    '--stats',
+  ];
+  // Hardlink against the mirror where it exists. On a folder's first-ever daily
+  // there may be no mirror yet, and a real copy is then the correct outcome.
+  if (fs.existsSync(linkDest)) args.push('--link-dest=' + linkDest);
+  args.push(src, destDay + '/');
+
+  log(`DAILY ${folder.label} → snapshots/daily/${dayLabel}`);
+  const { code, stdout, stderr } = await runRsyncResilient(args);
+  if (code !== 0 && code !== 24) {
+    throw new Error(`rsync exited ${code} for ${folder.label}: ${stderr.trim().split('\n').slice(-3).join(' | ')}`);
+  }
+  return { files: walkFiles(destDay).length, bytes: parseBytes(stdout) };
+}
+
+// Delete daily snapshots older than the retention window. Only ever removes
+// directories directly under snapshots/daily/ whose name parses as a date, so a
+// malformed or hand-made folder is left alone rather than guessed at.
+function pruneDailySnapshots(destRoot, keepDays) {
+  const root = path.join(destRoot, 'snapshots', 'daily');
+  if (!fs.existsSync(root) || !(keepDays > 0)) return { removed: [] };
+  const cutoffLabel = new Date(Date.now() - keepDays * 86400000).toISOString().slice(0, 10);
+  const removed = [];
+  for (const name of fs.readdirSync(root)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(name)) continue;
+    if (name >= cutoffLabel) continue;
+    try {
+      fs.rmSync(path.join(root, name), { recursive: true, force: true });
+      removed.push(name);
+    } catch (e) { log(`prune failed for ${name}: ${e.message || e}`); }
+  }
+  return { removed };
+}
+
+async function runDailySnapshot(trigger = 'daily') {
+  if (_running) return { skipped: 'already-running' };
+  _running = true;
+  const t0 = Date.now();
+  const runId = db.startRun(trigger);
+  let caffeinate = null;
+  try { caffeinate = spawn('caffeinate', ['-i', '-m']); caffeinate.on('error', () => {}); } catch {}
+
+  try {
+    const destRoot = db.getSetting('dest_root');
+    const state = drive.driveState(destRoot);
+    if (state !== 'connected') {
+      const msg = state === 'readonly' ? 'Drive is connected but read-only (reconnect it)' : 'Drive not connected';
+      db.finishRun(runId, { status: 'skipped-no-drive', run_type: 'daily', duration_ms: Date.now() - t0, error: msg });
+      log('daily skipped —', msg);
+      return { runId, status: 'skipped-no-drive', drive: state };
+    }
+    drive.ensureDestDirs(destRoot);
+
+    const dayLabel = new Date().toISOString().slice(0, 10);   // YYYY-MM-DD
+    const folders = db.listEnabledFolders();
+    let files = 0, bytes = 0;
+    const errors = [];
+    for (const folder of folders) {
+      try {
+        const r = await dailySnapshotFolder(folder, destRoot, dayLabel);
+        files += r.files; bytes += r.bytes;
+      } catch (e) {
+        errors.push(`${folder.label}: ${e.message || e}`);
+        log(`daily FAILED ${folder.label}: ${e.message || e}`);
+      }
+    }
+
+    // Prune only after a clean capture. Pruning when today's snapshot failed would
+    // spend the retention window without having replaced what it removes.
+    let pruned = [];
+    if (!errors.length) {
+      pruned = pruneDailySnapshots(destRoot, Number(db.getSetting('daily_keep_days') || 30)).removed;
+    }
+
+    const status = errors.length === 0 ? 'success' : (files > 0 ? 'partial' : 'failed');
+    db.finishRun(runId, {
+      status, run_type: 'daily', files_new: files, bytes,
+      duration_ms: Date.now() - t0,
+      error: errors.join(' ; ') || null,
+    });
+    log(`daily ${status}: ${files} files in ${dayLabel}` +
+        (pruned.length ? `, pruned ${pruned.length} old snapshot(s)` : ''));
+    return { runId, status, dayLabel, files, bytes, pruned, errors };
+  } catch (e) {
+    db.finishRun(runId, { status: 'failed', run_type: 'daily', duration_ms: Date.now() - t0, error: String(e.message || e) });
+    return { runId, status: 'failed', error: String(e.message || e) };
+  } finally {
+    if (caffeinate) { try { caffeinate.kill(); } catch {} }
+    _running = false;
+  }
+}
+
+module.exports = { runCycle, runSnapshot, runDailySnapshot, pruneDailySnapshots, isRunning };

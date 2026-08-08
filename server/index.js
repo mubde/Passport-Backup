@@ -148,6 +148,27 @@ app.post('/api/backup/snapshot', async (req, res) => {
   res.json({ started: true });
 });
 
+// A complete daily tree, hardlinked against the mirror. Normally fires at 10:00;
+// this is the manual trigger. Distinct from /snapshot above, which captures ONLY a
+// folder's excluded patterns — this one captures everything, excludes included.
+app.post('/api/backup/daily', async (req, res) => {
+  if (backup.isRunning()) return res.status(409).json({ skipped: 'already-running' });
+  backup.runDailySnapshot('manual-daily');
+  res.json({ started: true });
+});
+
+// Which daily snapshots exist, newest first — the restore UI's point-in-time list.
+app.get('/api/backup/dailies', (req, res) => {
+  const root = path.join(db.getSetting('dest_root'), 'snapshots', 'daily');
+  let days = [];
+  try {
+    days = fs.readdirSync(root)
+      .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      .sort().reverse();
+  } catch { /* none yet, or drive absent — an empty list is the honest answer */ }
+  res.json({ root, days, keep_days: Number(db.getSetting('daily_keep_days') || 30) });
+});
+
 // ---- History ---------------------------------------------------------------
 app.get('/api/runs', (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 30, 200);
