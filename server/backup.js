@@ -356,10 +356,14 @@ async function runSnapshot(trigger = 'snapshot') {
 // keeps pointing at yesterday's bytes. Verified before this was written:
 //     snapshots/day1 = DAY-1-CONTENT   (after current/ had been overwritten)
 //
-// Runs from the SOURCE, not from the mirror, and applies no --exclude — so the
-// daily also captures the files the hourly run deliberately skips (db.sqlite3 and
-// friends). That is what makes "at most one day of loss" true rather than
+// Runs from the SOURCE, not from the mirror, and applies no folder --exclude — so
+// the daily also captures the files the hourly run deliberately skips (db.sqlite3
+// and friends). That is what makes "at most one day of loss" true rather than
 // approximately true.
+//
+// One exception: a SQLite database named in the `sqlite_databases` setting is left
+// out of the rsync and taken with SQLite's own backup instead (copyDatabase below),
+// because a live database copied as a plain file can be torn.
 async function dailySnapshotFolder(folder, destRoot, dayLabel) {
   const src = folder.source_path.replace(/\/+$/, '') + '/';
   const destDay = path.join(destRoot, 'snapshots', 'daily', dayLabel, folder.label);
@@ -372,6 +376,12 @@ async function dailySnapshotFolder(folder, destRoot, dayLabel) {
     '--partial', '--timeout=600',
     '--stats',
   ];
+  const databases = databasesIn(folder);
+  for (const rel of databases) {
+    // Anchored to the folder ("/backend/db.sqlite3"), with its companion files.
+    const anchored = '/' + rel.replace(/[[\]*?\\]/g, '\\$&');
+    for (const suffix of ['', '-wal', '-shm', '-journal']) args.push('--exclude=' + anchored + suffix);
+  }
   // Hardlink against the mirror where it exists. On a folder's first-ever daily
   // there may be no mirror yet, and a real copy is then the correct outcome.
   if (fs.existsSync(linkDest)) args.push('--link-dest=' + linkDest);
@@ -379,10 +389,110 @@ async function dailySnapshotFolder(folder, destRoot, dayLabel) {
 
   log(`DAILY ${folder.label} → snapshots/daily/${dayLabel}`);
   const { code, stdout, stderr } = await runRsyncResilient(args);
+  const errors = [];
   if (code !== 0 && code !== 24) {
-    throw new Error(`rsync exited ${code} for ${folder.label}: ${stderr.trim().split('\n').slice(-3).join(' | ')}`);
+    errors.push(`rsync exited ${code} for ${folder.label}: ${stderr.trim().split('\n').slice(-3).join(' | ')}`);
   }
-  return { files: walkFiles(destDay).length, bytes: parseBytes(stdout) };
+  // The databases are copied even when the rsync had trouble with other files.
+  let bytes = parseBytes(stdout);
+  for (const rel of databases) {
+    try { bytes += (await copyDatabase(folder, destRoot, dayLabel, rel)).bytes; }
+    catch (e) { errors.push(`${folder.label}/${rel}: ${e.message || e}`); log(`DB FAILED ${folder.label}/${rel}: ${e.message || e}`); }
+  }
+  if (errors.length) throw new Error(errors.join(' ; '));
+  return { files: walkFiles(destDay).length, bytes };
+}
+
+// ---- SQLite databases (the daily's consistent copy) ---------------------------
+// A live SQLite file cannot be copied like any other file. In WAL mode its newest
+// commits wait in the -wal file, and a plain copy taken while its program writes can
+// be torn. So each database named in the `sqlite_databases` setting (absolute paths,
+// comma or newline separated) is taken with
+// SQLite's backup API in ONE step: every page inside one read transaction, a
+// consistent snapshot, and writers are not blocked in WAL mode. It goes to the
+// Mac's own disk first (seconds), is read back (its table count must equal the
+// source's), then is copied to the drive under a .partial name and renamed.
+// A database unchanged since its newest copy on the drive (same size and time, an
+// empty -wal) is hard-linked to that copy instead of copied again.
+const TMP_DIR = path.join(__dirname, '..', 'data', 'tmp');
+const SQLITE_COPY = path.join(__dirname, 'sqlite_copy.js');
+
+function sqliteDatabases() {
+  return parseExcludes(db.getSetting('sqlite_databases')).map(p => p.replace(/\/+$/, ''));
+}
+
+// The listed databases inside this folder, as paths relative to it.
+function databasesIn(folder) {
+  const root = folder.source_path.replace(/\/+$/, '');
+  return sqliteDatabases().filter(p => p.startsWith(root + '/')).map(p => path.relative(root, p));
+}
+
+function runCommand(cmd, args) {
+  return new Promise((resolve) => {
+    let stdout = '', stderr = '';
+    const p = spawn(cmd, args);
+    p.stdout.on('data', d => { stdout += d; });
+    p.stderr.on('data', d => { stderr += d; });
+    p.on('error', e => resolve({ code: -1, stdout, stderr: String(e.message || e) }));
+    p.on('close', code => resolve({ code, stdout, stderr }));
+  });
+}
+
+// The newest copy of this database already on the drive, any day (today included).
+function newestDatabaseCopy(destRoot, label, rel) {
+  const root = path.join(destRoot, 'snapshots', 'daily');
+  let days = [];
+  try { days = fs.readdirSync(root).filter(n => /^\d{4}-\d{2}-\d{2}$/.test(n)).sort().reverse(); } catch {}
+  for (const day of days) {
+    const p = path.join(root, day, label, rel);
+    try { const st = fs.statSync(p); return { path: p, day, size: st.size, mtimeMs: st.mtimeMs }; } catch {}
+  }
+  return null;
+}
+
+async function copyDatabase(folder, destRoot, dayLabel, rel) {
+  const src = path.join(folder.source_path, rel);
+  const dest = path.join(destRoot, 'snapshots', 'daily', dayLabel, folder.label, rel);
+  let st;
+  try { st = fs.statSync(src); } catch { throw new Error('the database file is not there'); }
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+
+  let walSize = 0;
+  try { walSize = fs.statSync(src + '-wal').size; } catch {}
+  const newest = newestDatabaseCopy(destRoot, folder.label, rel);
+  if (walSize === 0 && newest && newest.size === st.size && Math.abs(newest.mtimeMs - st.mtimeMs) < 1000) {
+    if (newest.path !== dest) {
+      try { fs.unlinkSync(dest); } catch {}
+      fs.linkSync(newest.path, dest);
+    }
+    log(`DB ${folder.label}/${rel} unchanged since ${newest.day}: linked to that copy`);
+    return { bytes: 0 };
+  }
+
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  const tmp = path.join(TMP_DIR, `${folder.label}-${path.basename(rel)}.partial`);
+  const part = dest + '.partial';
+  try {
+    try { fs.unlinkSync(tmp); } catch {}
+    log(`DB ${folder.label}/${rel}: SQLite backup to the Mac's disk…`);
+    const r = await runCommand(process.execPath, [SQLITE_COPY, src, tmp]);
+    if (r.code !== 0) {
+      const why = (r.stderr || r.stdout).trim().split('\n').slice(-2).join(' | ');
+      throw new Error(r.code === 3 ? `the copy's tables differ from the source's (${r.stdout.trim()})`
+                                   : `SQLite backup failed (${r.code}): ${why}`);
+    }
+    const size = fs.statSync(tmp).size;
+    log(`DB ${folder.label}/${rel}: ${r.stdout.trim().split(' ')[1]} tables, ${size} bytes; copying to the drive…`);
+    await fs.promises.copyFile(tmp, part);
+    if (fs.statSync(part).size !== size) throw new Error('the copy on the drive has a different size');
+    fs.utimesSync(part, st.atime, st.mtime);     // the source's time: tomorrow's "unchanged" test
+    try { fs.unlinkSync(dest); } catch {}
+    fs.renameSync(part, dest);
+    log(`DB ${folder.label}/${rel}: done`);
+    return { bytes: size };
+  } finally {
+    for (const f of [tmp, tmp + '-wal', tmp + '-shm', part]) { try { fs.unlinkSync(f); } catch {} }
+  }
 }
 
 // Delete daily snapshots older than the retention window. Only ever removes
@@ -405,7 +515,27 @@ function pruneDailySnapshots(destRoot, keepDays) {
 }
 
 async function runDailySnapshot(trigger = 'daily') {
-  if (_running) return { skipped: 'already-running' };
+  // The hourly sync starts at the same minute as the 10:00 daily, and the daily
+  // catch-up after a restart starts while the hourly catch-up runs. The daily used
+  // to return 'already-running' then, with no run and no log line, so whole days
+  // went without a daily. It now waits for the running backup to end.
+  if (_running) {
+    log(`daily (${trigger}) waits: another backup is running`);
+    const until = Date.now() + 3 * 60 * 60 * 1000;
+    while (_running && Date.now() < until) await sleep(30000);
+    if (_running) {
+      log(`daily (${trigger}) skipped: the other backup still runs after 3 hours`);
+      return { skipped: 'already-running' };
+    }
+    // Two waiters (the 10:00 one and a catch-up): the second finds today taken.
+    const day = new Date().toISOString().slice(0, 10);
+    try {
+      if (fs.existsSync(path.join(db.getSetting('dest_root'), 'snapshots', 'daily', day))) {
+        log(`daily (${trigger}) not needed: today's snapshot was taken while it waited`);
+        return { skipped: 'done-today' };
+      }
+    } catch {}
+  }
   _running = true;
   const t0 = Date.now();
   const runId = db.startRun(trigger);

@@ -76,6 +76,19 @@ Click **⧉ Snapshot excluded** in the header. This captures **only** the exclud
 
 Use this when you *do* want a copy of that database, without it clogging every hourly run.
 
+## The daily snapshot, and databases
+
+Every day at 10:00 a complete copy of every enabled folder goes to `snapshots/daily/<date>/`, excluded files included, and the last 30 days are kept. Files that did not change are hard links to the mirror, so a day costs only what changed. If an hourly backup is running at 10:00 (it starts the same minute), the daily waits for it to end and then runs; a Mac that was asleep or off at 10:00 takes it when the app next starts.
+
+A SQLite database that a program keeps open cannot be copied like an ordinary file: the copy can be torn, and in WAL mode the newest changes are still in its `-wal` file. Name such a database in the `sqlite_databases` setting (absolute paths, comma separated) and the daily takes it with SQLite's own backup instead: a consistent snapshot, made on the Mac's disk in seconds, read back (its table count must equal the original's), then copied to the drive. A database that has not changed since its last copy is linked to that copy rather than copied again.
+
+```bash
+curl -X POST localhost:4000/api/settings -H 'Content-Type: application/json' \
+     -d '{"sqlite_databases": "/path/to/app.db"}'
+```
+
+To restore one, copy its file from `snapshots/daily/<date>/<folder>/…` back in place while its program is stopped.
+
 ---
 
 ## History

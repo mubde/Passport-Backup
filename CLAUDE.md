@@ -70,6 +70,13 @@ docs/           user-facing docs (GETTING_STARTED, USER_GUIDE, TROUBLESHOOTING, 
   - *snapshot* (`runSnapshot`, manual only): captures ONLY the excluded files into
     `snapshots/<ts>/` by inverting excludes into rsync includes
     (`--include='*/' --include=<pat> --include=<pat>/** --exclude='*'`).
+  - *daily* (`runDailySnapshot`, 10:00 + catch-up): the whole source tree into
+    `snapshots/daily/<date>/`, `--link-dest` against `current/`. Waits for a running
+    cycle instead of skipping (the hourly starts the same minute). Databases named in
+    the `sqlite_databases` setting are left out of its rsync and copied by
+    `copyDatabase` → child `server/sqlite_copy.js` (better-sqlite3 backup API, one step,
+    table count read back). Apple's SQLite 3.54 (macOS `sqlite3`, `/usr/bin/python3`)
+    refuses a read-only WAL database, so neither is used for it.
 - **Drive layout:** `<dest>/current/<label>/`, `<dest>/versions/<ts>/`, `<dest>/snapshots/<ts>/`.
 - **Ledger** = `data/backup.db`. `runs` (one per cycle) + `run_files` (per file touched).
   This is the History shown in the UI.

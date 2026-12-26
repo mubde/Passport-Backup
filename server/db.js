@@ -66,6 +66,9 @@ const DEFAULT_SETTINGS = {
   // what actually changed that day.
   daily_enabled: '1',
   daily_keep_days: '30',
+  // SQLite databases the daily takes with SQLite's own backup instead of a plain
+  // copy (absolute paths, comma or newline separated). See copyDatabase in backup.js.
+  sqlite_databases: '',
 };
 
 const _getSetting = db.prepare('SELECT value FROM settings WHERE key = ?');

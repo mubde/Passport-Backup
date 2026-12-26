@@ -125,7 +125,7 @@ app.delete('/api/folders/:id', (req, res) => {
 app.get('/api/settings', (req, res) => res.json(db.getSettings()));
 
 app.post('/api/settings', (req, res) => {
-  const allowed = ['dest_root', 'schedule_enabled', 'compare_mode', 'versions_retention_days'];
+  const allowed = ['dest_root', 'schedule_enabled', 'compare_mode', 'versions_retention_days', 'sqlite_databases'];
   for (const k of allowed) {
     if (req.body[k] !== undefined) {
       let v = req.body[k];
