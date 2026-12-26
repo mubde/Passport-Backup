@@ -9,6 +9,7 @@ const express = require('express');
 const db = require('./db');
 const drive = require('./drive');
 const backup = require('./backup');
+const restore = require('./restore');
 const scheduler = require('./scheduler');
 
 const PORT = process.env.PORT || 4000;
@@ -124,7 +125,7 @@ app.delete('/api/folders/:id', (req, res) => {
 app.get('/api/settings', (req, res) => res.json(db.getSettings()));
 
 app.post('/api/settings', (req, res) => {
-  const allowed = ['dest_root', 'schedule_enabled', 'compare_mode', 'versions_retention_days'];
+  const allowed = ['dest_root', 'schedule_enabled', 'compare_mode', 'versions_retention_days', 'sqlite_databases'];
   for (const k of allowed) {
     if (req.body[k] !== undefined) {
       let v = req.body[k];
@@ -146,6 +147,56 @@ app.post('/api/backup/snapshot', async (req, res) => {
   if (backup.isRunning()) return res.status(409).json({ skipped: 'already-running' });
   backup.runSnapshot('snapshot');            // captures excluded files into snapshots/<ts>/
   res.json({ started: true });
+});
+
+// A complete daily tree, hardlinked against the mirror. Normally fires at 10:00;
+// this is the manual trigger. Distinct from /snapshot above, which captures ONLY a
+// folder's excluded patterns — this one captures everything, excludes included.
+app.post('/api/backup/daily', async (req, res) => {
+  if (backup.isRunning()) return res.status(409).json({ skipped: 'already-running' });
+  backup.runDailySnapshot('manual-daily');
+  res.json({ started: true });
+});
+
+// ---- Restore ---------------------------------------------------------------
+// Read-only until /apply. Every one of these delegates to server/restore.js so the
+// point-in-time rule lives in exactly one place — getting it backwards once was
+// enough.
+app.get('/api/restore/points', (req, res) => {
+  try {
+    res.json({ points: restore.points(String(req.query.folder || ''),
+                                      String(req.query.path || ''),
+                                      req.query.at ? String(req.query.at) : null) });
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
+});
+
+app.get('/api/restore/preview', async (req, res) => {
+  try {
+    res.json(await restore.preview(String(req.query.folder || ''),
+                                   String(req.query.path || ''),
+                                   req.query.point ? String(req.query.point) : null));
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
+});
+
+app.post('/api/restore/apply', async (req, res) => {
+  if (backup.isRunning()) return res.status(409).json({ error: 'a backup is running — try again when it finishes' });
+  try {
+    res.json(await restore.apply(String(req.body.folder || ''),
+                                 String(req.body.path || ''),
+                                 req.body.point ? String(req.body.point) : null));
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
+});
+
+// Which daily snapshots exist, newest first — the restore UI's point-in-time list.
+app.get('/api/backup/dailies', (req, res) => {
+  const root = path.join(db.getSetting('dest_root'), 'snapshots', 'daily');
+  let days = [];
+  try {
+    days = fs.readdirSync(root)
+      .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      .sort().reverse();
+  } catch { /* none yet, or drive absent — an empty list is the honest answer */ }
+  res.json({ root, days, keep_days: Number(db.getSetting('daily_keep_days') || 30) });
 });
 
 // ---- History ---------------------------------------------------------------

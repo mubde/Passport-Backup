@@ -410,3 +410,123 @@ boot();
 setInterval(refreshStatus, 5000);
 setInterval(tickCountdown, 1000);
 setInterval(refreshHistory, 15000);
+
+/* ---- Restore ---------------------------------------------------------------
+   Read-only until the operator presses Restore, and even then it moves the old
+   copy aside rather than deleting it. Every decision the server makes about WHICH
+   copy answers a point in time lives in server/restore.js — this file only draws
+   what it is told, so the two can never disagree.                             */
+let rsSelected = null;
+
+function rsBytes(n) {
+  if (!n) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB']; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? n : n.toFixed(1)) + ' ' + u[i];
+}
+
+function rsDescribe(m) {
+  if (!m || m.kind === 'missing') return '<span class="rs-bad">missing</span>';
+  if (m.kind === 'symlink') return 'symlink → ' + escapeHtml(m.target || '');
+  if (m.kind === 'dir') return m.files.toLocaleString() + ' files · ' + rsBytes(m.bytes);
+  return rsBytes(m.bytes);
+}
+
+async function rsFindPoints() {
+  const folder = document.getElementById('rsFolder').value;
+  const p = document.getElementById('rsPath').value.trim();
+  const atOn = document.getElementById('rsAtOn').checked;
+  const at = atOn ? document.getElementById('rsAt').value : '';
+  const box = document.getElementById('rsPoints');
+  document.getElementById('rsPreview').innerHTML = '';
+  rsSelected = null;
+  box.innerHTML = '<div class="rs-note">looking…</div>';
+
+  const q = new URLSearchParams({ folder, path: p });
+  if (at) q.set('at', at.replace('T', 'T').slice(0, 16));
+  const r = await fetch('/api/restore/points?' + q);
+  const d = await r.json();
+  if (!r.ok) { box.innerHTML = `<div class="rs-note rs-bad">${escapeHtml(d.error || 'failed')}</div>`; return; }
+  if (!d.points.length) {
+    box.innerHTML = '<div class="rs-note rs-warn">No copy of that path in the backup.</div>';
+    return;
+  }
+  box.innerHTML = d.points.map((pt, i) => `
+    <div class="rs-pt${i === 0 ? ' sel' : ''}" data-i="${i}">
+      <div class="rl">
+        <div class="rn">${escapeHtml(pt.label)}${i === 0 ? ' <span class="rs-ok">· best match</span>' : ''}</div>
+        <div class="rd">${escapeHtml(pt.note)}</div>
+      </div>
+      <div class="rz">${rsDescribe(pt)}</div>
+    </div>`).join('');
+  // The first row is the server's answer; selecting another is deliberate.
+  rsSelected = d.points[0];
+  box.querySelectorAll('.rs-pt').forEach(el => el.addEventListener('click', () => {
+    box.querySelectorAll('.rs-pt').forEach(x => x.classList.remove('sel'));
+    el.classList.add('sel');
+    rsSelected = d.points[Number(el.dataset.i)];
+    rsPreview();
+  }));
+  rsPreview();
+}
+
+async function rsPreview() {
+  if (!rsSelected) return;
+  const folder = document.getElementById('rsFolder').value;
+  const p = document.getElementById('rsPath').value.trim();
+  const box = document.getElementById('rsPreview');
+  box.innerHTML = '<div class="rs-note">comparing…</div>';
+  const q = new URLSearchParams({ folder, path: p, point: rsSelected.id });
+  const r = await fetch('/api/restore/preview?' + q);
+  const d = await r.json();
+  if (!r.ok) { box.innerHTML = `<div class="rs-note rs-bad">${escapeHtml(d.error || 'failed')}</div>`; return; }
+  box.innerHTML = `
+    <div class="rs-box">
+      <div class="rg">
+        <div><div class="rk">On the Passport</div><div>${rsDescribe(d.backup)}</div></div>
+        <div><div class="rk">On the Mac</div><div>${rsDescribe(d.live)}</div></div>
+        <div><div class="rk">Would change</div><div>${d.identical ? '<span class="rs-ok">nothing — identical</span>' : d.change_count.toLocaleString() + ' path(s)'}</div></div>
+      </div>
+      <div class="rs-note">
+        The Mac copy is <b>moved aside</b> to <span style="font-family:var(--mono)">…before-restore-&lt;time&gt;</span>, never deleted.
+        Nothing is ever written to the Passport.
+      </div>
+      <div class="rs-row" style="margin-bottom:0">
+        <button class="btn gold" id="rsGo"${d.identical ? ' disabled' : ''}>⤒ Restore to the Mac</button>
+        <span class="muted" style="font-size:12px">${d.identical ? 'already identical' : 'asks once more'}</span>
+      </div>
+    </div>`;
+  const go = document.getElementById('rsGo');
+  if (go) go.addEventListener('click', rsApply);
+}
+
+async function rsApply() {
+  const folder = document.getElementById('rsFolder').value;
+  const p = document.getElementById('rsPath').value.trim();
+  if (!confirm(`Restore "${p || 'the whole project'}" from ${rsSelected.label}?\n\nThe current copy is moved aside, not deleted.`)) return;
+  const btn = document.getElementById('rsGo');
+  btn.disabled = true; btn.textContent = 'Restoring…';
+  const r = await fetch('/api/restore/apply', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folder, path: p, point: rsSelected.id }),
+  });
+  const d = await r.json();
+  if (!r.ok) { toast(d.error || 'restore failed'); btn.disabled = false; btn.textContent = '⤒ Restore to the Mac'; return; }
+  toast(d.verified
+    ? `Restored ${d.restored.files.toLocaleString()} file(s)`
+    : `Restored, but counts differ (${d.restored.files} vs ${d.expected.files}) — check it`);
+  rsPreview();
+}
+
+async function rsInit() {
+  const sel = document.getElementById('rsFolder');
+  if (!sel) return;
+  const folders = await (await fetch('/api/folders')).json();
+  sel.innerHTML = folders.map(f => `<option value="${escapeHtml(f.label)}">${escapeHtml(f.label)}</option>`).join('');
+  document.getElementById('rsAtOn').addEventListener('change', e => {
+    document.getElementById('rsAt').disabled = !e.target.checked;
+  });
+  document.getElementById('rsFind').addEventListener('click', rsFindPoints);
+  document.getElementById('rsPath').addEventListener('keydown', e => { if (e.key === 'Enter') rsFindPoints(); });
+}
+rsInit();
