@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Start the server at login and keep it running, so scheduled backups survive a restart.
+     1. Replace /PATH/TO/mac-backup and save this as ~/Library/LaunchAgents/local.mac-backup.plist
+     2. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.mac-backup.plist
+     3. echo local.mac-backup > /PATH/TO/mac-backup/data/login-item     (scripts/start_ui.sh reads it)
+     The server runs as a child of /bin/sh on purpose: macOS gives file access to the program it
+     started, so /bin/sh is the one to allow under Privacy & Security if a folder is refused. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>local.mac-backup</string>
+	<key>EnvironmentVariables</key><dict>
+		<key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>PORT</key><string>4000</string>
+	</dict>
+	<key>ProgramArguments</key><array>
+		<string>/bin/sh</string><string>-c</string>
+		<string>cd /PATH/TO/mac-backup || exit 1; node server/index.js &amp; c=$!; trap 'kill $c' TERM INT; wait $c</string>
+	</array>
+	<key>RunAtLoad</key><true/>
+	<key>KeepAlive</key><true/>
+	<key>ThrottleInterval</key><integer>30</integer>
+	<key>StandardOutPath</key><string>/PATH/TO/mac-backup/data/logs/ui.log</string>
+	<key>StandardErrorPath</key><string>/PATH/TO/mac-backup/data/logs/ui.log</string>
+</dict>
+</plist>
