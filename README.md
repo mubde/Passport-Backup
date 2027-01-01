@@ -66,7 +66,8 @@ Then open **http://localhost:4000** and:
 
 - The app keeps its state in a local SQLite ledger at `data/backup.db` (git-ignored — it contains your personal folder paths and history).
 - The Mac must be awake for a scheduled run; the catch-up covers missed hours on next launch.
-- Backups run only while the app is running. To keep it always-on, run it as a background/login service (e.g. a `launchd` job) — not included here.
+- Backups run only while the app is running. To keep it always-on, start it at login: `scripts/login-item.example.plist` is a `launchd` job to copy and fill in.
+- `scripts/start_ui.sh` starts or restarts the app in the background. It refuses while a backup is running.
 
 ## License
 
