@@ -61,10 +61,13 @@ function start() {
     if (scheduleEnabled()) runCycle('schedule');
   });
 
-  // Daily complete snapshot at 10:00.
+  // Daily complete snapshot at 10:00. The hourly task is due in the same second,
+  // and whichever starts first holds the event loop while it wakes the drive.
+  // node-cron drops a tick that comes a second late unless it is told to recover
+  // it, so without this the daily was lost on every day the hourly started first.
   dailyTask = cron.schedule(`0 ${DAILY_HOUR} * * *`, () => {
     if (dailyEnabled()) runDailySnapshot('daily');
-  });
+  }, { recoverMissedExecutions: true });
 
   // Catch-up shortly after boot (give the drive a moment to mount).
   setTimeout(() => {
@@ -76,8 +79,7 @@ function start() {
 
   // Daily catch-up: a Mac that was asleep or unplugged at 10:00 would otherwise
   // skip that day entirely and quietly break the one-day-loss guarantee. Runs a
-  // little after the hourly catch-up so the two do not collide on the mutex —
-  // runDailySnapshot returns {skipped:'already-running'} rather than queueing.
+  // little after the hourly catch-up; if that still runs, runDailySnapshot waits for it.
   setTimeout(() => {
     if (dailyEnabled() && new Date().getHours() >= DAILY_HOUR && !dailyDoneToday()) {
       console.log(`[scheduler] daily catch-up: no snapshot yet for today`);
